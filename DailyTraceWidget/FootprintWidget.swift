@@ -1,7 +1,7 @@
 import WidgetKit
 import SwiftUI
 
-struct FootprintEntry: TimelineEntry {
+struct FootprintEntry: WidgetKit.TimelineEntry {
     let date: Date
     let snapshot: SharedDaySnapshot
 }
