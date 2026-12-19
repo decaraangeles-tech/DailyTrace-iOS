@@ -1,0 +1,64 @@
+name: Build DailyTrace iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: 'Build edition (sidestore = Free Apple ID, full = Paid Developer)'
+        required: true
+        default: 'sidestore'
+        type: choice
+        options:
+          - sidestore
+          - full
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: |
+          if [ "${{ github.event.inputs.edition }}" = "full" ]; then
+            xcodegen generate --spec project.yml
+          else
+            xcodegen generate --spec project-sidestore.yml
+          fi
+
+      - name: Build Unsigned Release App
+        run: |
+          xcodebuild \
+            -project DailyTrace.xcodeproj \
+            -scheme DailyTrace \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+      - name: Package Unsigned IPA
+        run: |
+          EDITION="${{ github.event.inputs.edition || 'sidestore' }}"
+          mkdir -p Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/DailyTrace.app Payload/
+          zip -qry "DailyTrace-iOS-v3.0.0-${EDITION}.ipa" Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DailyTrace-iOS-v3.0.0-IPA
+          path: DailyTrace-iOS-v3.0.0-*.ipa
+          retention-days: 30
