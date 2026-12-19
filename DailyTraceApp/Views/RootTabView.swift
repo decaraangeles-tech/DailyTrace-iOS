@@ -11,18 +11,29 @@ struct RootTabView: View {
         let palette = vm.palette
 
         ZStack(alignment: .bottom) {
-            Group {
-                switch vm.selectedTab {
-                case .home:
-                    HomeView(vm: vm)
-                case .timeline:
-                    TimelineView(vm: vm)
-                case .map:
-                    MapView(vm: vm)
-                case .settings:
-                    SettingsView(vm: vm)
-                }
+            // Keep all 4 tabs mounted in memory so switching to/from Map is 0ms instant without reloading MKMapView!
+            ZStack {
+                HomeView(vm: vm)
+                    .opacity(vm.selectedTab == .home ? 1 : 0)
+                    .allowsHitTesting(vm.selectedTab == .home)
+                    .accessibilityHidden(vm.selectedTab != .home)
+
+                TimelineView(vm: vm)
+                    .opacity(vm.selectedTab == .timeline ? 1 : 0)
+                    .allowsHitTesting(vm.selectedTab == .timeline)
+                    .accessibilityHidden(vm.selectedTab != .timeline)
+
+                MapView(vm: vm)
+                    .opacity(vm.selectedTab == .map ? 1 : 0)
+                    .allowsHitTesting(vm.selectedTab == .map)
+                    .accessibilityHidden(vm.selectedTab != .map)
+
+                SettingsView(vm: vm)
+                    .opacity(vm.selectedTab == .settings ? 1 : 0)
+                    .allowsHitTesting(vm.selectedTab == .settings)
+                    .accessibilityHidden(vm.selectedTab != .settings)
             }
+            .animation(.easeOut(duration: 0.16), value: vm.selectedTab)
             .environment(\.appPalette, palette)
 
             // Floating Frosted Bottom Navigation Pill
@@ -87,7 +98,7 @@ struct RootTabView: View {
         let active = (vm.selectedTab == tab)
         return Button {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+            withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
                 vm.selectedTab = tab
             }
         } label: {

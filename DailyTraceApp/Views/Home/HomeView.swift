@@ -9,6 +9,10 @@ struct HomeView: View {
     @State private var editingStay: StayPointRecord? = nil
     @State private var previewPhoto: PhotoFootprintItem? = nil
 
+    // Smooth finger-following elastic day-swipe animation (TrackRuler jelly feel!)
+    @State private var swipeOffsetX: CGFloat = 0
+    @State private var cardBounceScale: CGFloat = 1.0
+
     private var dateLabels: (primary: String, secondary: String) {
         DateFormatting.chineseTitle(for: vm.selectedDate)
     }
@@ -23,6 +27,15 @@ struct HomeView: View {
                 }
 
                 heroSummaryCard
+                    .offset(x: swipeOffsetX)
+                    .scaleEffect(x: cardBounceScale, y: 2.0 - cardBounceScale)
+                    .rotation3DEffect(
+                        .degrees(Double(-swipeOffsetX / 28.0)),
+                        axis: (x: 0, y: 1, z: 0),
+                        perspective: 0.55
+                    )
+                    .contentShape(Rectangle())
+                    .highPriorityGesture(daySwipeGesture)
 
                 if !vm.dayAnalysis.statsByMode.isEmpty {
                     modeBreakdownSection
@@ -40,25 +53,16 @@ struct HomeView: View {
             .padding(.top, 12)
         }
         .background(palette.backgroundBase.ignoresSafeArea())
-        .gesture(
-            DragGesture(minimumDistance: 36, coordinateSpace: .local)
-                .onEnded { value in
-                    guard abs(value.translation.width) > abs(value.translation.height) * 1.4 else { return }
-                    if value.translation.width > 48 {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        vm.stepDate(by: -1)
-                    } else if value.translation.width < -48 {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        vm.stepDate(by: 1)
-                    }
-                }
-        )
         .sheet(isPresented: $showCalendar) {
             TraceCalendarSheet(
                 selectedDate: vm.selectedDate,
                 todayDate: vm.todayDate,
                 recordedDates: vm.recordedDates,
-                onSelectDate: { vm.selectDate($0) }
+                onSelectDate: { date in
+                    withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+                        vm.selectDate(date)
+                    }
+                }
             )
             .environment(\.appPalette, palette)
         }
@@ -72,6 +76,49 @@ struct HomeView: View {
         }
     }
 
+    private var daySwipeGesture: some Gesture {
+        DragGesture(minimumDistance: 16, coordinateSpace: .local)
+            .onChanged { value in
+                guard abs(value.translation.width) > abs(value.translation.height) * 0.9 else { return }
+                let raw = value.translation.width
+                // Soft rubber-band when pulling past Today
+                if vm.selectedDate >= vm.todayDate && raw < 0 {
+                    swipeOffsetX = raw * 0.28
+                } else {
+                    swipeOffsetX = max(-140, min(140, raw * 0.65))
+                }
+            }
+            .onEnded { value in
+                let dx = value.translation.width
+                let predicted = value.predictedEndTranslation.width
+                if dx > 52 || predicted > 120 {
+                    flipDay(by: -1)
+                } else if (dx < -52 || predicted < -120) && vm.selectedDate < vm.todayDate {
+                    flipDay(by: 1)
+                } else {
+                    withAnimation(.spring(response: 0.40, dampingFraction: 0.62)) {
+                        swipeOffsetX = 0
+                    }
+                }
+            }
+    }
+
+    private func flipDay(by delta: Int) {
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        let slideInFrom: CGFloat = delta < 0 ? -42 : 42
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.72)) {
+            vm.stepDate(by: delta)
+            swipeOffsetX = slideInFrom
+            cardBounceScale = 1.028
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            withAnimation(.spring(response: 0.44, dampingFraction: 0.58)) {
+                swipeOffsetX = 0
+                cardBounceScale = 1.0
+            }
+        }
+    }
+
     private var headerBar: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 3) {
@@ -79,6 +126,7 @@ struct HomeView: View {
                     Text(dateLabels.primary)
                         .font(.system(size: 30, weight: .bold, design: .rounded))
                         .foregroundStyle(palette.textPrimary)
+                        .contentTransition(.numericText())
                     if vm.selectedDate == vm.todayDate && vm.locationManager.liveState.isTracking {
                         HStack(spacing: 5) {
                             Circle()
@@ -102,13 +150,13 @@ struct HomeView: View {
 
             HStack(spacing: 8) {
                 FloatingCircleButton(systemName: "chevron.left", size: 38) {
-                    vm.stepDate(by: -1)
+                    flipDay(by: -1)
                 }
                 FloatingCircleButton(systemName: "calendar", size: 38) {
                     showCalendar = true
                 }
                 FloatingCircleButton(systemName: "chevron.right", size: 38) {
-                    vm.stepDate(by: 1)
+                    if vm.selectedDate < vm.todayDate { flipDay(by: 1) }
                 }
                 .opacity(vm.selectedDate >= vm.todayDate ? 0.35 : 1.0)
                 .disabled(vm.selectedDate >= vm.todayDate)
@@ -118,7 +166,9 @@ struct HomeView: View {
 
     private var permissionBanner: some View {
         Button {
-            vm.selectedTab = .settings
+            withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
+                vm.selectedTab = .settings
+            }
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "shield.lefthalf.filled.badge.checkmark")
@@ -195,7 +245,6 @@ struct HomeView: View {
                 }
             }
 
-            // Live current place / stay pill
             if vm.selectedDate == vm.todayDate {
                 let placeText = vm.locationManager.liveState.activeStayTitle
                     ?? (vm.locationManager.liveState.currentPlaceLabel.isEmpty ? "等待定位信号..." : vm.locationManager.liveState.currentPlaceLabel)
@@ -219,7 +268,6 @@ struct HomeView: View {
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(palette.backgroundBase))
             }
 
-            // 3-column metrics strip
             HStack(spacing: 10) {
                 metricCell(
                     icon: "shoeprints.fill",
@@ -238,11 +286,12 @@ struct HomeView: View {
                 )
             }
 
-            // Action CTAs
             HStack(spacing: 10) {
                 Button {
-                    vm.mapDisplayMode = .singleDay
-                    vm.selectedTab = .map
+                    withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
+                        vm.mapDisplayMode = .singleDay
+                        vm.selectedTab = .map
+                    }
                 } label: {
                     HStack {
                         Image(systemName: "map.fill")
@@ -257,7 +306,9 @@ struct HomeView: View {
                 .buttonStyle(.plain)
 
                 Button {
-                    vm.selectedTab = .timeline
+                    withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
+                        vm.selectedTab = .timeline
+                    }
                 } label: {
                     HStack {
                         Image(systemName: "list.bullet.below.rectangle")
@@ -299,6 +350,7 @@ struct HomeView: View {
                 .foregroundStyle(palette.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+                .contentTransition(.numericText())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(11)
