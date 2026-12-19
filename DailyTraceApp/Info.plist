@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>zh_CN</string>
+	<key>CFBundleDisplayName</key>
+	<string>每日足迹</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>$(PRODUCT_NAME)</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>3.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>fetch</string>
+	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>每日足迹需要位置权限以记录您的日常轨迹、自动识别停留地点并计算行程距离。</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>请允许“始终”位置权限，以便在息屏与后台持续记录完整足迹，不遗漏关键行程。</string>
+	<key>NSMotionUsageDescription</key>
+	<string>每日足迹需要健身与运动权限以统计每日步数，并精准区分步行、跑步、骑行与驾车出行方式。</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>每日足迹读取 Apple 健康中的步数与步行距离，以提供更精准的全天步数统计。</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>每日足迹仅按拍摄时间与定位读取相册缩略图，将当日照片自动关联到地图足迹与时间轴，不会复制或上传原图。</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>开启面容 ID 锁定后，用于保护您的个人每日足迹隐私数据。</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<false/>
+	</dict>
+</dict>
+</plist>
